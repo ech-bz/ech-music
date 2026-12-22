@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src
+!src/**
+!Dockerfile
+!catalogue
+!catalogue/server.py
+!catalogue/requirements.txt
