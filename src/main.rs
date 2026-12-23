@@ -13,7 +13,7 @@ use axum::{
 };
 use serde::Deserialize;
 use tokio::process::Command;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use api_error::ApiError;
 use video_download_api::VideoDownloadApi;
@@ -53,7 +53,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         })
         .layer(
             CorsLayer::new()
-                .allow_origin(Any)
+                .allow_origin(AllowOrigin::mirror_request())
+                .allow_credentials(true)
                 .allow_methods([Method::GET, Method::POST])
                 .allow_headers([header::CONTENT_TYPE]),
         );
