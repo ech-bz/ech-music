@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use tokio::{
     net::TcpStream,
@@ -56,6 +56,7 @@ struct Track {
     artist: String,
     album: Option<String>,
     duration_ms: Option<u64>,
+    thumbnail_url: Option<String>,
     url: String,
 }
 
@@ -67,8 +68,15 @@ struct SearchResult {
     artists: Option<Vec<NamedItem>>,
     album: Option<NamedItem>,
     video_id: Option<String>,
+    thumbnails: Option<Vec<Thumbnail>>,
     #[serde(rename = "duration_seconds")]
     duration_seconds: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct Thumbnail {
+    url: Option<String>,
+    width: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -88,12 +96,27 @@ impl SearchResult {
         let artist = self
             .artist
             .or_else(|| self.artists?.into_iter().find_map(|artist| artist.name));
+        let thumbnail_url = self
+            .thumbnails
+            .into_iter()
+            .flatten()
+            .filter_map(|thumbnail| {
+                let url = Url::parse(thumbnail.url.as_deref()?).ok()?;
+                if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some()
+                {
+                    return None;
+                }
+                Some((thumbnail.width.unwrap_or(96).abs_diff(96), url))
+            })
+            .min_by_key(|(distance, _)| *distance)
+            .map(|(_, url)| url.to_string());
         Some(Track {
             url: format!("https://music.youtube.com/watch?v={id}"),
             id,
             title,
             artist: artist.unwrap_or_default(),
             album: self.album.and_then(|album| album.name),
+            thumbnail_url,
             duration_ms: self
                 .duration_seconds
                 .filter(|&seconds| seconds > 0)
